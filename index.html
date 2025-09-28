@@ -1,0 +1,2347 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تطبيق إدارة الشيكات - نظام متطور</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+        import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, where, orderBy, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+        
+        // Firebase configuration - Replace with your actual config
+        const firebaseConfig = {
+            apiKey: "AIzaSyDxQvcuLeQsa78dyqHWmq6tdityI9xmR5c",
+            authDomain: "shiks-abecd.firebaseapp.com",
+            databaseURL: "https://shiks-abecd-default-rtdb.firebaseio.com",
+            projectId: "shiks-abecd",
+            storageBucket: "shiks-abecd.firebasestorage.app",
+            messagingSenderId: "65958306287",
+            appId: "1:65958306287:web:6b1d5b78443e18a34b161a",
+            measurementId: "G-0W4WPW9G49"
+            
+        };
+        
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        
+        // Make Firebase available globally
+        window.db = db;
+        window.firebase = {
+            collection,
+            addDoc,
+            getDocs,
+            doc,
+            updateDoc,
+            deleteDoc,
+            query,
+            where,
+            orderBy,
+            onSnapshot
+        };
+        
+        // Initialize app when Firebase is ready
+        window.initializeCheckApp();
+    </script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1e40af',
+                        secondary: '#7c3aed',
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        danger: '#ef4444',
+                        light: '#f8fafc',
+                        dark: '#1f2937'
+                    },
+                    fontFamily: {
+                        arabic: ['Cairo', 'Tajawal', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=Tajawal:wght@300;400;500;700;800&display=swap');
+        
+        * {
+            font-family: 'Cairo', 'Tajawal', system-ui, sans-serif;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        @keyframes fadeIn {
+            from { 
+                opacity: 0; 
+                transform: translateY(20px); 
+            }
+            to { 
+                opacity: 1; 
+                transform: translateY(0); 
+            }
+        }
+        
+        .slide-in-right {
+            animation: slideInRight 0.3s ease-out;
+        }
+        
+        @keyframes slideInRight {
+            from {
+                transform: translateX(-100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        .card-hover {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        
+        .btn-gradient {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .btn-gradient:hover {
+            background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%);
+        }
+        
+        .loading {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .loading::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            animation: loading 1.5s infinite;
+        }
+        
+        @keyframes loading {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+        
+        .status-pending { @apply bg-yellow-100 text-yellow-800 border-yellow-200; }
+        .status-paid { @apply bg-green-100 text-green-800 border-green-200; }
+        .status-cancelled { @apply bg-red-100 text-red-800 border-red-200; }
+        .status-bounced { @apply bg-purple-100 text-purple-800 border-purple-200; }
+        
+        /* Dark mode styles */
+        .dark .status-pending { @apply bg-yellow-900 text-yellow-200 border-yellow-700; }
+        .dark .status-paid { @apply bg-green-900 text-green-200 border-green-700; }
+        .dark .status-cancelled { @apply bg-red-900 text-red-200 border-red-700; }
+        .dark .status-bounced { @apply bg-purple-900 text-purple-200 border-purple-700; }
+        
+        .dark {
+            color-scheme: dark;
+        }
+        
+        .dark .bg-white { background-color: #1f2937; }
+        .dark .bg-gray-50 { background-color: #111827; }
+        .dark .bg-gray-100 { background-color: #374151; }
+        .dark .text-gray-800 { color: #f9fafb; }
+        .dark .text-gray-600 { color: #d1d5db; }
+        .dark .text-gray-500 { color: #9ca3af; }
+        .dark .border-gray-200 { border-color: #374151; }
+        .dark .border-gray-300 { border-color: #4b5563; }
+        
+        /* File upload styles */
+        .file-upload-area {
+            border: 2px dashed #cbd5e0;
+            transition: all 0.3s ease;
+        }
+        
+        .file-upload-area.dragover {
+            border-color: #4f46e5;
+            background-color: #f0f9ff;
+        }
+        
+        .dark .file-upload-area {
+            border-color: #4b5563;
+        }
+        
+        .dark .file-upload-area.dragover {
+            border-color: #4f46e5;
+            background-color: #1e3a8a;
+        }
+        
+        /* Progress bar styles */
+        .progress-bar {
+            height: 4px;
+            background-color: #e5e7eb;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background-color: #10b981;
+            transition: width 0.3s ease;
+        }
+        
+        /* Mobile responsive improvements */
+        @media (max-width: 640px) {
+            .mobile-stack {
+                flex-direction: column;
+            }
+            
+            .mobile-full {
+                width: 100%;
+            }
+            
+            .mobile-text-sm {
+                font-size: 0.875rem;
+            }
+            
+            .mobile-p-2 {
+                padding: 0.5rem;
+            }
+        }
+        
+        /* Print styles */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            
+            body {
+                background: white !important;
+                color: black !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 min-h-screen">
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="fixed inset-0 bg-white dark:bg-gray-900 z-50 flex items-center justify-center">
+        <div class="text-center">
+            <div class="animate-spin rounded-full h-16 w-16 border-4 border-primary border-t-transparent mx-auto mb-4"></div>
+            <h2 class="text-xl font-semibold text-gray-800 dark:text-white mb-2">جاري تحميل التطبيق...</h2>
+            <p class="text-gray-600 dark:text-gray-300">يرجى الانتظار</p>
+        </div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="bg-primary dark:bg-gray-800 text-white shadow-xl no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-4 space-x-reverse">
+                    <div class="text-3xl">💰</div>
+                    <div>
+                        <h1 class="text-xl font-bold">نظام إدارة الشيكات</h1>
+                        <p class="text-xs text-blue-200">نظام متطور ومتكامل</p>
+                    </div>
+                </div>
+                
+                <!-- Desktop Navigation -->
+                <div class="hidden md:flex space-x-2 space-x-reverse">
+                    <button onclick="showScreen('dashboard')" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-all duration-200">
+                        🏠 الرئيسية
+                    </button>
+                    <button onclick="showScreen('add-check')" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-all duration-200">
+                        ➕ إضافة شيك
+                    </button>
+                    <button onclick="showScreen('checks-list')" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-all duration-200">
+                        📋 الشيكات
+                    </button>
+                    <button onclick="showScreen('alerts')" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-all duration-200">
+                        🔔 <span id="alerts-badge" class="bg-red-500 text-xs px-1 rounded-full hidden">0</span> التنبيهات
+                    </button>
+                    <button onclick="showScreen('reports')" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-all duration-200">
+                        📊 التقارير
+                    </button>
+                    <button onclick="showScreen('beneficiaries')" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-all duration-200">
+                        👥 المستفيدون
+                    </button>
+                </div>
+                
+                <!-- Mobile Menu Button -->
+                <button id="mobile-menu-btn" class="md:hidden p-2 rounded-lg hover:bg-blue-700">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                    </svg>
+                </button>
+            </div>
+            
+            <!-- Mobile Navigation Menu -->
+            <div id="mobile-menu" class="md:hidden hidden pb-4">
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="showScreen('dashboard')" class="mobile-nav-btn p-3 text-center rounded-lg hover:bg-blue-700 transition-all">
+                        <div class="text-lg mb-1">🏠</div>
+                        <div class="text-xs">الرئيسية</div>
+                    </button>
+                    <button onclick="showScreen('add-check')" class="mobile-nav-btn p-3 text-center rounded-lg hover:bg-blue-700 transition-all">
+                        <div class="text-lg mb-1">➕</div>
+                        <div class="text-xs">إضافة شيك</div>
+                    </button>
+                    <button onclick="showScreen('checks-list')" class="mobile-nav-btn p-3 text-center rounded-lg hover:bg-blue-700 transition-all">
+                        <div class="text-lg mb-1">📋</div>
+                        <div class="text-xs">الشيكات</div>
+                    </button>
+                    <button onclick="showScreen('alerts')" class="mobile-nav-btn p-3 text-center rounded-lg hover:bg-blue-700 transition-all">
+                        <div class="text-lg mb-1">🔔</div>
+                        <div class="text-xs">التنبيهات</div>
+                    </button>
+                    <button onclick="showScreen('reports')" class="mobile-nav-btn p-3 text-center rounded-lg hover:bg-blue-700 transition-all">
+                        <div class="text-lg mb-1">📊</div>
+                        <div class="text-xs">التقارير</div>
+                    </button>
+                    <button onclick="showScreen('beneficiaries')" class="mobile-nav-btn p-3 text-center rounded-lg hover:bg-blue-700 transition-all">
+                        <div class="text-lg mb-1">👥</div>
+                        <div class="text-xs">المستفيدون</div>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto py-4 sm:py-6 px-4 sm:px-6 lg:px-8">
+        
+        <!-- Dashboard Screen -->
+        <div id="dashboard-screen" class="screen fade-in">
+            <div class="mb-6 sm:mb-8">
+                <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-white mb-2">لوحة التحكم الرئيسية</h2>
+                <p class="text-gray-600 dark:text-gray-300">نظرة شاملة على حالة الشيكات والإحصائيات المالية</p>
+            </div>
+            
+            <!-- Quick Stats Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6 sm:mb-8">
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 sm:p-6 card-hover border-r-4 border-warning">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">مستحقة اليوم</p>
+                            <p id="today-count" class="text-xl sm:text-2xl font-bold text-warning">0</p>
+                            <p id="today-amount" class="text-xs text-gray-500 dark:text-gray-400">0 د.إ</p>
+                        </div>
+                        <div class="bg-yellow-100 dark:bg-yellow-900 p-2 sm:p-3 rounded-full">
+                            <span class="text-lg sm:text-2xl">⏰</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 sm:p-6 card-hover border-r-4 border-primary">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">قادمة</p>
+                            <p id="upcoming-count" class="text-xl sm:text-2xl font-bold text-primary">0</p>
+                            <p id="upcoming-amount" class="text-xs text-gray-500 dark:text-gray-400">0 د.إ</p>
+                        </div>
+                        <div class="bg-blue-100 dark:bg-blue-900 p-2 sm:p-3 rounded-full">
+                            <span class="text-lg sm:text-2xl">⏳</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 sm:p-6 card-hover border-r-4 border-danger">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">متأخرة</p>
+                            <p id="overdue-count" class="text-xl sm:text-2xl font-bold text-danger">0</p>
+                            <p id="overdue-amount" class="text-xs text-gray-500 dark:text-gray-400">0 د.إ</p>
+                        </div>
+                        <div class="bg-red-100 dark:bg-red-900 p-2 sm:p-3 rounded-full">
+                            <span class="text-lg sm:text-2xl">❌</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 sm:p-6 card-hover border-r-4 border-success">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">مدفوعة</p>
+                            <p id="paid-count" class="text-xl sm:text-2xl font-bold text-success">0</p>
+                            <p id="paid-amount" class="text-xs text-gray-500 dark:text-gray-400">0 د.إ</p>
+                        </div>
+                        <div class="bg-green-100 dark:bg-green-900 p-2 sm:p-3 rounded-full">
+                            <span class="text-lg sm:text-2xl">✅</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Recent Checks and Quick Actions -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
+                <!-- Quick Actions -->
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-6 flex items-center">
+                        <span class="ml-2">⚡</span>
+                        إجراءات سريعة
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <button onclick="showScreen('add-check')" class="flex items-center justify-center space-x-3 space-x-reverse bg-gradient-to-r from-blue-500 to-purple-600 text-white px-4 py-4 rounded-lg hover:from-blue-600 hover:to-purple-700 transition-all duration-200 transform hover:scale-105">
+                            <span class="text-xl">➕</span>
+                            <span class="font-medium">شيك جديد</span>
+                        </button>
+                        <button onclick="showScreen('checks-list')" class="flex items-center justify-center space-x-3 space-x-reverse bg-gradient-to-r from-gray-500 to-gray-600 text-white px-4 py-4 rounded-lg hover:from-gray-600 hover:to-gray-700 transition-all duration-200 transform hover:scale-105">
+                            <span class="text-xl">📋</span>
+                            <span class="font-medium">عرض الشيكات</span>
+                        </button>
+                        <button onclick="showScreen('reports')" class="flex items-center justify-center space-x-3 space-x-reverse bg-gradient-to-r from-green-500 to-green-600 text-white px-4 py-4 rounded-lg hover:from-green-600 hover:to-green-700 transition-all duration-200 transform hover:scale-105">
+                            <span class="text-xl">📊</span>
+                            <span class="font-medium">التقارير</span>
+                        </button>
+                        <button onclick="exportData()" class="flex items-center justify-center space-x-3 space-x-reverse bg-gradient-to-r from-purple-500 to-pink-600 text-white px-4 py-4 rounded-lg hover:from-purple-600 hover:to-pink-700 transition-all duration-200 transform hover:scale-105">
+                            <span class="text-xl">📤</span>
+                            <span class="font-medium">تصدير البيانات</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Recent Checks -->
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-6 flex items-center">
+                        <span class="ml-2">📋</span>
+                        آخر الشيكات المضافة
+                    </h3>
+                    <div id="recent-checks" class="space-y-3">
+                        <div class="text-center text-gray-500 dark:text-gray-400 py-8">
+                            جاري تحميل البيانات...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add Check Screen -->
+        <div id="add-check-screen" class="screen hidden fade-in">
+            <div class="mb-6 sm:mb-8">
+                <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-white mb-2">إضافة شيك جديد</h2>
+                <p class="text-gray-600 dark:text-gray-300">أدخل تفاصيل الشيك الجديد بدقة أو استورد ملف Excel</p>
+            </div>
+            
+            <!-- Import/Manual Toggle -->
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 mb-6">
+                <div class="flex items-center justify-center space-x-4 space-x-reverse mb-6">
+                    <button id="manual-entry-btn" onclick="toggleEntryMode('manual')" 
+                            class="px-6 py-3 bg-primary text-white rounded-lg transition-all duration-200 flex items-center space-x-2 space-x-reverse">
+                        <span>✏️</span>
+                        <span>إدخال يدوي</span>
+                    </button>
+                    <button id="excel-import-btn" onclick="toggleEntryMode('excel')" 
+                            class="px-6 py-3 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-500 transition-all duration-200 flex items-center space-x-2 space-x-reverse">
+                        <span>📊</span>
+                        <span>استيراد Excel</span>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Manual Entry Form -->
+            <div id="manual-entry-section" class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 sm:p-8">
+                <form id="add-check-form" class="space-y-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                🧑‍💼 اسم المستفيد *
+                            </label>
+                            <input type="text" id="beneficiary" required 
+                                   class="w-full px-4 py-3 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-gray-700 dark:text-white transition-all duration-200"
+                                   placeholder="أدخل اسم المستفيد">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                🏦 البنك *
+                            </label>
+                            <select id="bank" required 
+                                    class="w-full px-4 py-3 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-gray-700 dark:text-white">
+                                <option value="">اختر البنك</option>
+                                <option value="بنك الإمارات دبي الوطني">بنك الإمارات دبي الوطني</option>
+                                <option value="بنك أبوظبي الأول">بنك أبوظبي الأول</option>
+                                <option value="بنك أبوظبي التجاري">بنك أبوظبي التجاري</option>
+                                <option value="بنك دبي الإسلامي">بنك دبي الإسلامي</option>
+                                <option value="بنك راكبنك">بنك راكبنك</option>
+                                <option value="بنك الإمارات الإسلامي">بنك الإمارات الإسلامي</option>
+                                <option value="مصرف الهلال">مصرف الهلال</option>
+                                <option value="بنك دبي التجاري">بنك دبي التجاري</option>
+                                <option value="بنك عجمان">بنك عجمان</option>
+                                <option value="مصرف أبوظبي الإسلامي">مصرف أبوظبي الإسلامي</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                🔢 رقم الشيك *
+                            </label>
+                            <input type="text" id="check-number" required 
+                                   class="w-full px-4 py-3 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-gray-700 dark:text-white"
+                                   placeholder="أدخل رقم الشيك">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                💵 المبلغ (د.إ) *
+                            </label>
+                            <input type="number" id="amount" required min="0" step="0.01" 
+                                   class="w-full px-4 py-3 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-gray-700 dark:text-white"
+                                   placeholder="0.00">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                📅 تاريخ الاستحقاق *
+                            </label>
+                            <input type="date" id="due-date" required 
+                                   class="w-full px-4 py-3 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-gray-700 dark:text-white">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                📝 الحالة *
+                            </label>
+                            <select id="status" required 
+                                    class="w-full px-4 py-3 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-gray-700 dark:text-white">
+                                <option value="pending">معلق</option>
+                                <option value="paid">مدفوع</option>
+                                <option value="cancelled">ملغي</option>
+                                <option value="bounced">مرتد</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            📝 ملاحظات
+                        </label>
+                        <textarea id="notes" rows="4" 
+                                  class="w-full px-4 py-3 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-gray-700 dark:text-white"
+                                  placeholder="أدخل أي ملاحظات إضافية..."></textarea>
+                    </div>
+                    
+                    <div class="flex flex-col sm:flex-row justify-end space-y-3 sm:space-y-0 sm:space-x-4 sm:space-x-reverse pt-6 border-t border-gray-200 dark:border-gray-600">
+                        <button type="button" onclick="showScreen('dashboard')" 
+                                class="w-full sm:w-auto px-6 py-3 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200">
+                            إلغاء
+                        </button>
+                        <button type="submit" 
+                                class="w-full sm:w-auto px-6 py-3 bg-primary text-white rounded-lg hover:bg-blue-700 transition-all duration-200 flex items-center justify-center space-x-2 space-x-reverse">
+                            <span class="text-lg">💾</span>
+                            <span>حفظ الشيك</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+            
+            <!-- Excel Import Section -->
+            <div id="excel-import-section" class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 sm:p-8 hidden">
+                <div class="space-y-6">
+                    <!-- Sample Template Download -->
+                    <div class="bg-blue-50 dark:bg-blue-900 p-4 rounded-lg">
+                        <h3 class="text-lg font-semibold text-blue-800 dark:text-blue-200 mb-2 flex items-center">
+                            <span class="ml-2">📋</span>
+                            نموذج ملف Excel
+                        </h3>
+                        <p class="text-blue-700 dark:text-blue-300 text-sm mb-3">
+                            يجب أن يحتوي ملف Excel على الأعمدة التالية بنفس الترتيب:
+                        </p>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs text-blue-600 dark:text-blue-400 mb-4">
+                            <div>• المستفيد</div>
+                            <div>• البنك</div>
+                            <div>• رقم الشيك</div>
+                            <div>• المبلغ</div>
+                            <div>• تاريخ الاستحقاق</div>
+                            <div>• الحالة</div>
+                        </div>
+                        <button onclick="downloadExcelTemplate()" 
+                                class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm transition-all duration-200 flex items-center space-x-2 space-x-reverse">
+                            <span>📥</span>
+                            <span>تحميل النموذج</span>
+                        </button>
+                    </div>
+                    
+                    <!-- File Upload Area -->
+                    <div class="file-upload-area p-8 rounded-lg text-center" 
+                         ondrop="handleFileDrop(event)" 
+                         ondragover="handleDragOver(event)" 
+                         ondragleave="handleDragLeave(event)">
+                        <div class="text-6xl mb-4">📂</div>
+                        <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-2">اسحب ملف Excel هنا أو اضغط للاختيار</h3>
+                        <p class="text-gray-600 dark:text-gray-300 text-sm mb-4">يدعم ملفات .xlsx و .xls</p>
+                        <input type="file" id="excel-file-input" accept=".xlsx,.xls" 
+                               onchange="handleFileSelect(event)" 
+                               class="hidden">
+                        <button onclick="document.getElementById('excel-file-input').click()" 
+                                class="bg-primary text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-all duration-200">
+                            اختيار ملف
+                        </button>
+                    </div>
+                    
+                    <!-- Import Progress -->
+                    <div id="import-progress" class="hidden">
+                        <div class="bg-gray-100 dark:bg-gray-700 p-4 rounded-lg">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-sm font-medium text-gray-700 dark:text-gray-300">جاري الاستيراد...</span>
+                                <span id="progress-percentage" class="text-sm text-gray-500 dark:text-gray-400">0%</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+                            </div>
+                            <div id="import-status" class="text-sm text-gray-600 dark:text-gray-300 mt-2"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Import Preview -->
+                    <div id="import-preview" class="hidden">
+                        <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4 flex items-center">
+                            <span class="ml-2">👀</span>
+                            معاينة البيانات المستوردة
+                        </h3>
+                        <div class="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg mb-4">
+                            <p class="text-sm text-gray-600 dark:text-gray-300">
+                                عدد الشيكات: <span id="preview-count" class="font-bold">0</span>
+                            </p>
+                        </div>
+                        <div class="overflow-x-auto max-h-64 overflow-y-auto border border-gray-200 dark:border-gray-600 rounded-lg">
+                            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                                <thead class="bg-gray-50 dark:bg-gray-700">
+                                    <tr>
+                                        <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-300">المستفيد</th>
+                                        <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-300">البنك</th>
+                                        <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-300">رقم الشيك</th>
+                                        <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-300">المبلغ</th>
+                                        <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-300">تاريخ الاستحقاق</th>
+                                        <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-300">الحالة</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="preview-table-body" class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="flex flex-col sm:flex-row justify-end space-y-3 sm:space-y-0 sm:space-x-4 sm:space-x-reverse mt-6">
+                            <button onclick="cancelImport()" 
+                                    class="w-full sm:w-auto px-6 py-3 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200">
+                                إلغاء
+                            </button>
+                            <button onclick="confirmImport()" 
+                                    class="w-full sm:w-auto px-6 py-3 bg-success text-white rounded-lg hover:bg-green-700 transition-all duration-200 flex items-center justify-center space-x-2 space-x-reverse">
+                                <span>✅</span>
+                                <span>تأكيد الاستيراد</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Checks List Screen -->
+        <div id="checks-list-screen" class="screen hidden fade-in">
+            <div class="mb-6 sm:mb-8">
+                <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-white mb-2">قائمة الشيكات</h2>
+                <p class="text-gray-600 dark:text-gray-300">عرض وإدارة جميع الشيكات بسهولة</p>
+            </div>
+            
+            <!-- Filters and Search -->
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 sm:p-6 mb-6">
+                <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4 flex items-center">
+                    <span class="ml-2">🔍</span>
+                    البحث والفلترة
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <input type="text" id="search-input" placeholder="بحث بالاسم أو رقم الشيك..." 
+                           class="px-4 py-3 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:bg-gray-700 dark:text-white">
+                    <select id="filter-bank" 
+                            class="px-4 py-3 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:bg-gray-700 dark:text-white">
+                        <option value="">جميع البنوك</option>
+                    </select>
+                    <select id="filter-status" 
+                            class="px-4 py-3 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:bg-gray-700 dark:text-white">
+                        <option value="">جميع الحالات</option>
+                        <option value="pending">معلق</option>
+                        <option value="paid">مدفوع</option>
+                        <option value="cancelled">ملغي</option>
+                        <option value="bounced">مرتد</option>
+                    </select>
+                    <button onclick="applyFilters()" 
+                            class="bg-primary text-white px-4 py-3 rounded-lg hover:bg-blue-700 transition-all duration-200 flex items-center justify-center space-x-2 space-x-reverse">
+                        <span>🔍</span>
+                        <span>تطبيق الفلترة</span>
+                    </button>
+                </div>
+                
+                <!-- Sort Options -->
+                <div class="mt-4 flex flex-wrap gap-2">
+                    <button onclick="sortChecks('dueDate')" class="sort-btn px-3 py-1 text-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-all">
+                        ترتيب بالتاريخ
+                    </button>
+                    <button onclick="sortChecks('amount')" class="sort-btn px-3 py-1 text-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-all">
+                        ترتيب بالمبلغ
+                    </button>
+                    <button onclick="sortChecks('beneficiary')" class="sort-btn px-3 py-1 text-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-all">
+                        ترتيب بالمستفيد
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Checks Table -->
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                        <thead class="bg-gray-50 dark:bg-gray-700">
+                            <tr>
+                                <th class="px-3 sm:px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">المستفيد</th>
+                                <th class="px-3 sm:px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">البنك</th>
+                                <th class="px-3 sm:px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">رقم الشيك</th>
+                                <th class="px-3 sm:px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">المبلغ</th>
+                                <th class="px-3 sm:px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">تاريخ الاستحقاق</th>
+                                <th class="px-3 sm:px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">الحالة</th>
+                                <th class="px-3 sm:px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider no-print">الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="checks-table-body" class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                            <tr>
+                                <td colspan="7" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                                    <div class="loading">جاري تحميل البيانات...</div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- Pagination -->
+                <div id="pagination" class="px-4 sm:px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
+                    <div class="text-sm text-gray-700 dark:text-gray-300">
+                        عرض <span id="showing-start">0</span> إلى <span id="showing-end">0</span> من <span id="total-records">0</span> سجل
+                    </div>
+                    <div class="flex space-x-2 space-x-reverse">
+                        <button id="prev-page" onclick="changePage(-1)" class="px-3 py-1 text-sm bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded hover:bg-gray-300 dark:hover:bg-gray-500 disabled:opacity-50" disabled>
+                            السابق
+                        </button>
+                        <button id="next-page" onclick="changePage(1)" class="px-3 py-1 text-sm bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded hover:bg-gray-300 dark:hover:bg-gray-500 disabled:opacity-50" disabled>
+                            التالي
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alerts Screen -->
+        <div id="alerts-screen" class="screen hidden fade-in">
+            <div class="mb-6 sm:mb-8">
+                <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-white mb-2">التنبيهات والإشعارات</h2>
+                <p class="text-gray-600 dark:text-gray-300">متابعة الشيكات المستحقة والمتأخرة</p>
+            </div>
+            
+            <div id="alerts-container" class="space-y-6">
+                <div class="text-center text-gray-500 dark:text-gray-400 py-12">
+                    <div class="loading">جاري تحميل التنبيهات...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reports Screen -->
+        <div id="reports-screen" class="screen hidden fade-in">
+            <div class="mb-6 sm:mb-8">
+                <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-white mb-2">التقارير والإحصائيات</h2>
+                <p class="text-gray-600 dark:text-gray-300">تحليل شامل لبيانات الشيكات والأداء المالي</p>
+            </div>
+            
+            <!-- Report Controls -->
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 mb-6">
+                <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4">خيارات التقرير</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <select id="report-period" class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+                        <option value="all">جميع الفترات</option>
+                        <option value="month">هذا الشهر</option>
+                        <option value="quarter">هذا الربع</option>
+                        <option value="year">هذا العام</option>
+                    </select>
+                    <button onclick="updateReports()" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-all">
+                        تحديث التقارير
+                    </button>
+                    <button onclick="printReport()" class="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-all">
+                        طباعة التقرير
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Charts -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4">الشيكات حسب الحالة</h3>
+                    <canvas id="status-chart" class="max-h-64"></canvas>
+                </div>
+                
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4">التوزيع حسب البنك</h3>
+                    <canvas id="bank-chart" class="max-h-64"></canvas>
+                </div>
+            </div>
+            
+            <!-- Financial Statistics -->
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+                <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-6">الإحصائيات المالية</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="text-center p-4 bg-blue-50 dark:bg-blue-900 rounded-lg">
+                        <p class="text-2xl sm:text-3xl font-bold text-primary" id="total-amount">0 د.إ</p>
+                        <p class="text-sm text-gray-600 dark:text-gray-300 mt-1">إجمالي المبالغ</p>
+                    </div>
+                    <div class="text-center p-4 bg-green-50 dark:bg-green-900 rounded-lg">
+                        <p class="text-2xl sm:text-3xl font-bold text-success" id="paid-amount-report">0 د.إ</p>
+                        <p class="text-sm text-gray-600 dark:text-gray-300 mt-1">المبالغ المدفوعة</p>
+                    </div>
+                    <div class="text-center p-4 bg-yellow-50 dark:bg-yellow-900 rounded-lg">
+                        <p class="text-2xl sm:text-3xl font-bold text-warning" id="pending-amount-report">0 د.إ</p>
+                        <p class="text-sm text-gray-600 dark:text-gray-300 mt-1">المبالغ المعلقة</p>
+                    </div>
+                    <div class="text-center p-4 bg-red-50 dark:bg-red-900 rounded-lg">
+                        <p class="text-2xl sm:text-3xl font-bold text-danger" id="overdue-amount-report">0 د.إ</p>
+                        <p class="text-sm text-gray-600 dark:text-gray-300 mt-1">المبالغ المتأخرة</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Beneficiaries Screen -->
+        <div id="beneficiaries-screen" class="screen hidden fade-in">
+            <div class="mb-6 sm:mb-8">
+                <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-white mb-2">إدارة المستفيدين</h2>
+                <p class="text-gray-600 dark:text-gray-300">إضافة وإدارة قائمة المستفيدين والموردين</p>
+            </div>
+            
+            <!-- Add Beneficiary Form -->
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 mb-6">
+                <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4 flex items-center">
+                    <span class="ml-2">➕</span>
+                    إضافة مستفيد جديد
+                </h3>
+                <form id="add-beneficiary-form" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <input type="text" id="beneficiary-name" placeholder="اسم المستفيد" required 
+                           class="px-4 py-3 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:bg-gray-700 dark:text-white">
+                    <input type="text" id="beneficiary-account" placeholder="رقم الحساب (اختياري)" 
+                           class="px-4 py-3 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:bg-gray-700 dark:text-white">
+                    <button type="submit" 
+                            class="px-6 py-3 bg-primary text-white rounded-lg hover:bg-blue-700 transition-all duration-200 flex items-center justify-center space-x-2 space-x-reverse">
+                        <span>➕</span>
+                        <span>إضافة</span>
+                    </button>
+                </form>
+            </div>
+            
+            <!-- Beneficiaries Table -->
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                        <thead class="bg-gray-50 dark:bg-gray-700">
+                            <tr>
+                                <th class="px-4 sm:px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">اسم المستفيد</th>
+                                <th class="px-4 sm:px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">رقم الحساب</th>
+                                <th class="px-4 sm:px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">عدد الشيكات</th>
+                                <th class="px-4 sm:px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">إجمالي المبلغ</th>
+                                <th class="px-4 sm:px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider no-print">الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="beneficiaries-table-body" class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                            <tr>
+                                <td colspan="5" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                                    <div class="loading">جاري تحميل البيانات...</div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Edit Check Modal -->
+    <div id="edit-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-2xl w-full max-h-96 overflow-y-auto">
+            <div class="p-6">
+                <h3 class="text-xl font-semibold text-gray-800 dark:text-white mb-6 flex items-center">
+                    <span class="ml-2">✏️</span>
+                    تعديل بيانات الشيك
+                </h3>
+                <form id="edit-check-form" class="space-y-4">
+                    <input type="hidden" id="edit-check-id">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">اسم المستفيد</label>
+                            <input type="text" id="edit-beneficiary" required 
+                                   class="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:bg-gray-700 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">البنك</label>
+                            <select id="edit-bank" required 
+                                    class="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:bg-gray-700 dark:text-white">
+                                <option value="بنك الإمارات دبي الوطني">بنك الإمارات دبي الوطني</option>
+                                <option value="بنك أبوظبي الأول">بنك أبوظبي الأول</option>
+                                <option value="بنك أبوظبي التجاري">بنك أبوظبي التجاري</option>
+                                <option value="بنك دبي الإسلامي">بنك دبي الإسلامي</option>
+                                <option value="بنك راكبنك">بنك راكبنك</option>
+                                <option value="بنك الإمارات الإسلامي">بنك الإمارات الإسلامي</option>
+                                <option value="مصرف الهلال">مصرف الهلال</option>
+                                <option value="بنك دبي التجاري">بنك دبي التجاري</option>
+                                <option value="بنك عجمان">بنك عجمان</option>
+                                <option value="مصرف أبوظبي الإسلامي">مصرف أبوظبي الإسلامي</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">رقم الشيك</label>
+                            <input type="text" id="edit-check-number" required 
+                                   class="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:bg-gray-700 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">المبلغ (د.إ)</label>
+                            <input type="number" id="edit-amount" required min="0" step="0.01" 
+                                   class="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:bg-gray-700 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">تاريخ الاستحقاق</label>
+                            <input type="date" id="edit-due-date" required 
+                                   class="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:bg-gray-700 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">الحالة</label>
+                            <select id="edit-status" required 
+                                    class="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:bg-gray-700 dark:text-white">
+                                <option value="pending">معلق</option>
+                                <option value="paid">مدفوع</option>
+                                <option value="cancelled">ملغي</option>
+                                <option value="bounced">مرتد</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">ملاحظات</label>
+                        <textarea id="edit-notes" rows="3" 
+                                  class="w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:bg-gray-700 dark:text-white"></textarea>
+                    </div>
+                    <div class="flex flex-col sm:flex-row justify-end space-y-3 sm:space-y-0 sm:space-x-4 sm:space-x-reverse pt-4 border-t border-gray-200 dark:border-gray-600">
+                        <button type="button" onclick="closeEditModal()" 
+                                class="w-full sm:w-auto px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-all">
+                            إلغاء
+                        </button>
+                        <button type="submit" 
+                                class="w-full sm:w-auto px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-all">
+                            حفظ التغييرات
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications Container -->
+    <div id="toast-container" class="fixed top-4 left-4 z-50 space-y-2 max-w-sm w-full"></div>
+
+    <script>
+        // Global variables
+        let checks = [];
+        let beneficiaries = [];
+        let filteredChecks = [];
+        let currentPage = 1;
+        let recordsPerPage = 10;
+        let sortField = 'dueDate';
+        let sortDirection = 'asc';
+        let statusChart = null;
+        let bankChart = null;
+        let importedData = [];
+        let currentEntryMode = 'manual';
+
+        // Dark mode detection and handling
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.classList.add('dark');
+        }
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
+            if (event.matches) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        });
+
+        // Initialize app when Firebase is ready
+        window.initializeCheckApp = function() {
+            document.addEventListener('DOMContentLoaded', function() {
+                hideLoadingScreen();
+                initializeApp();
+            });
+        };
+
+        // Initialize the application
+        async function initializeApp() {
+            try {
+                setupEventListeners();
+                await loadData();
+                showScreen('dashboard');
+                updateDashboard();
+                
+                // Setup real-time listeners
+                setupRealtimeListeners();
+                
+                showToast('تم تحميل التطبيق بنجاح', 'success');
+            } catch (error) {
+                console.error('Error initializing app:', error);
+                showToast('خطأ في تحميل التطبيق', 'error');
+                hideLoadingScreen();
+            }
+        }
+
+        // Setup event listeners
+        function setupEventListeners() {
+            // Mobile menu toggle
+            document.getElementById('mobile-menu-btn').addEventListener('click', function() {
+                const menu = document.getElementById('mobile-menu');
+                menu.classList.toggle('hidden');
+            });
+
+            // Form submissions
+            document.getElementById('add-check-form').addEventListener('submit', handleAddCheck);
+            document.getElementById('edit-check-form').addEventListener('submit', handleEditCheck);
+            document.getElementById('add-beneficiary-form').addEventListener('submit', handleAddBeneficiary);
+
+            // Search and filter
+            document.getElementById('search-input').addEventListener('input', debounce(applyFilters, 300));
+            document.getElementById('filter-bank').addEventListener('change', applyFilters);
+            document.getElementById('filter-status').addEventListener('change', applyFilters);
+
+            // Close modal when clicking outside
+            document.getElementById('edit-modal').addEventListener('click', function(e) {
+                if (e.target === this) {
+                    closeEditModal();
+                }
+            });
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', function(e) {
+                if (e.ctrlKey || e.metaKey) {
+                    switch(e.key) {
+                        case 'n':
+                            e.preventDefault();
+                            showScreen('add-check');
+                            break;
+                        case 'l':
+                            e.preventDefault();
+                            showScreen('checks-list');
+                            break;
+                        case 'h':
+                            e.preventDefault();
+                            showScreen('dashboard');
+                            break;
+                    }
+                }
+                if (e.key === 'Escape') {
+                    closeEditModal();
+                }
+            });
+        }
+
+        // Entry mode toggle functions
+        function toggleEntryMode(mode) {
+            currentEntryMode = mode;
+            
+            const manualBtn = document.getElementById('manual-entry-btn');
+            const excelBtn = document.getElementById('excel-import-btn');
+            const manualSection = document.getElementById('manual-entry-section');
+            const excelSection = document.getElementById('excel-import-section');
+            
+            if (mode === 'manual') {
+                manualBtn.className = 'px-6 py-3 bg-primary text-white rounded-lg transition-all duration-200 flex items-center space-x-2 space-x-reverse';
+                excelBtn.className = 'px-6 py-3 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-500 transition-all duration-200 flex items-center space-x-2 space-x-reverse';
+                
+                manualSection.classList.remove('hidden');
+                excelSection.classList.add('hidden');
+            } else {
+                excelBtn.className = 'px-6 py-3 bg-primary text-white rounded-lg transition-all duration-200 flex items-center space-x-2 space-x-reverse';
+                manualBtn.className = 'px-6 py-3 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-500 transition-all duration-200 flex items-center space-x-2 space-x-reverse';
+                
+                excelSection.classList.remove('hidden');
+                manualSection.classList.add('hidden');
+            }
+        }
+
+        // Excel import functions
+        function downloadExcelTemplate() {
+            const templateData = [
+                ['المستفيد', 'البنك', 'رقم الشيك', 'المبلغ', 'تاريخ الاستحقاق', 'الحالة'],
+                ['شركة الأمثلة المحدودة', 'بنك الإمارات دبي الوطني', '123456', 5000, '2024-03-15', 'pending'],
+                ['محمد أحمد علي', 'بنك أبوظبي الأول', '789012', 3500, '2024-03-20', 'pending']
+            ];
+            
+            const ws = XLSX.utils.aoa_to_sheet(templateData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'نموذج الشيكات');
+            
+            XLSX.writeFile(wb, 'نموذج_استيراد_الشيكات.xlsx');
+            showToast('تم تحميل النموذج بنجاح', 'success');
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.classList.add('dragover');
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.classList.remove('dragover');
+        }
+
+        function handleFileDrop(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                processExcelFile(files[0]);
+            }
+        }
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                processExcelFile(file);
+            }
+        }
+
+        function processExcelFile(file) {
+            if (!file.name.match(/\.(xlsx|xls)$/)) {
+                showToast('يرجى اختيار ملف Excel صحيح (.xlsx أو .xls)', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    showImportProgress();
+                    
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                    
+                    if (jsonData.length < 2) {
+                        throw new Error('الملف فارغ أو لا يحتوي على بيانات صحيحة');
+                    }
+                    
+                    const headers = jsonData[0];
+                    const rows = jsonData.slice(1);
+                    
+                    importedData = rows.map((row, index) => {
+                        const rowData = {
+                            beneficiary: row[0] || '',
+                            bank: row[1] || '',
+                            checkNumber: row[2] || '',
+                            amount: parseFloat(row[3]) || 0,
+                            dueDate: formatExcelDate(row[4]) || '',
+                            status: mapStatus(row[5]) || 'pending',
+                            notes: row[6] || '',
+                            rowNumber: index + 2 // +2 because we start from row 2 in Excel
+                        };
+                        
+                        // Validate data
+                        const validation = validateCheckData(rowData);
+                        if (validation.hasErrors) {
+                            rowData.errors = validation.errors;
+                        }
+                        
+                        return rowData;
+                    });
+                    
+                    updateImportProgress(100);
+                    setTimeout(() => {
+                        hideImportProgress();
+                        showImportPreview();
+                    }, 500);
+                    
+                } catch (error) {
+                    console.error('Error processing Excel file:', error);
+                    showToast('خطأ في معالجة ملف Excel: ' + error.message, 'error');
+                    hideImportProgress();
+                }
+            };
+            
+            reader.readAsArrayBuffer(file);
+        }
+
+        function formatExcelDate(excelDate) {
+            if (!excelDate) return '';
+            
+            // If it's already a string in YYYY-MM-DD format
+            if (typeof excelDate === 'string' && excelDate.match(/^\d{4}-\d{2}-\d{2}$/)) {
+                return excelDate;
+            }
+            
+            // If it's an Excel date number
+            if (typeof excelDate === 'number') {
+                const date = new Date((excelDate - 25569) * 86400 * 1000);
+                return date.toISOString().split('T')[0];
+            }
+            
+            // Try to parse as date string
+            try {
+                const date = new Date(excelDate);
+                if (!isNaN(date.getTime())) {
+                    return date.toISOString().split('T')[0];
+                }
+            } catch (e) {
+                console.error('Error parsing date:', e);
+            }
+            
+            return '';
+        }
+
+        function mapStatus(status) {
+            if (!status) return 'pending';
+            
+            const statusMap = {
+                'معلق': 'pending',
+                'مدفوع': 'paid',
+                'ملغي': 'cancelled',
+                'مرتد': 'bounced',
+                'pending': 'pending',
+                'paid': 'paid',
+                'cancelled': 'cancelled',
+                'bounced': 'bounced'
+            };
+            
+            const normalizedStatus = status.toString().toLowerCase().trim();
+            return statusMap[status] || statusMap[normalizedStatus] || 'pending';
+        }
+
+        function validateCheckData(data) {
+            const errors = [];
+            
+            if (!data.beneficiary || data.beneficiary.trim() === '') {
+                errors.push('اسم المستفيد مطلوب');
+            }
+            
+            if (!data.bank || data.bank.trim() === '') {
+                errors.push('البنك مطلوب');
+            }
+            
+            if (!data.checkNumber || data.checkNumber.toString().trim() === '') {
+                errors.push('رقم الشيك مطلوب');
+            }
+            
+            if (!data.amount || isNaN(data.amount) || data.amount <= 0) {
+                errors.push('المبلغ يجب أن يكون رقماً أكبر من صفر');
+            }
+            
+            if (!data.dueDate || data.dueDate === '') {
+                errors.push('تاريخ الاستحقاق مطلوب');
+            }
+            
+            return {
+                hasErrors: errors.length > 0,
+                errors: errors
+            };
+        }
+
+        function showImportProgress() {
+            document.getElementById('import-progress').classList.remove('hidden');
+            updateImportProgress(0);
+        }
+
+        function updateImportProgress(percentage) {
+            document.getElementById('progress-percentage').textContent = percentage + '%';
+            document.getElementById('progress-fill').style.width = percentage + '%';
+            
+            let statusText = 'جاري المعالجة...';
+            if (percentage === 100) {
+                statusText = 'تم الانتهاء من المعالجة';
+            }
+            document.getElementById('import-status').textContent = statusText;
+        }
+
+        function hideImportProgress() {
+            document.getElementById('import-progress').classList.add('hidden');
+        }
+
+        function showImportPreview() {
+            const validData = importedData.filter(item => !item.errors);
+            const invalidData = importedData.filter(item => item.errors);
+            
+            document.getElementById('preview-count').textContent = validData.length;
+            
+            const tbody = document.getElementById('preview-table-body');
+            let html = '';
+            
+            // Show valid data first
+            validData.slice(0, 10).forEach(item => {
+                html += `
+                    <tr class="border-b border-gray-200 dark:border-gray-700">
+                        <td class="px-3 py-2 text-sm text-gray-900 dark:text-white">${item.beneficiary}</td>
+                        <td class="px-3 py-2 text-sm text-gray-900 dark:text-white">${item.bank}</td>
+                        <td class="px-3 py-2 text-sm text-gray-900 dark:text-white">${item.checkNumber}</td>
+                        <td class="px-3 py-2 text-sm text-gray-900 dark:text-white">${formatCurrency(item.amount)}</td>
+                        <td class="px-3 py-2 text-sm text-gray-900 dark:text-white">${formatDate(item.dueDate)}</td>
+                        <td class="px-3 py-2 text-sm text-gray-900 dark:text-white">${getStatusBadge(item.status)}</td>
+                    </tr>
+                `;
+            });
+            
+            // Show invalid data with errors
+            invalidData.slice(0, 5).forEach(item => {
+                html += `
+                    <tr class="border-b border-gray-200 dark:border-gray-700 bg-red-50 dark:bg-red-900">
+                        <td class="px-3 py-2 text-sm text-red-700 dark:text-red-300">${item.beneficiary || 'غير محدد'}</td>
+                        <td class="px-3 py-2 text-sm text-red-700 dark:text-red-300">${item.bank || 'غير محدد'}</td>
+                        <td class="px-3 py-2 text-sm text-red-700 dark:text-red-300">${item.checkNumber || 'غير محدد'}</td>
+                        <td class="px-3 py-2 text-sm text-red-700 dark:text-red-300">${item.amount || '0'}</td>
+                        <td class="px-3 py-2 text-sm text-red-700 dark:text-red-300">${item.dueDate || 'غير محدد'}</td>
+                        <td class="px-3 py-2 text-sm text-red-700 dark:text-red-300">
+                            <div class="text-xs">خطأ: ${item.errors.join(', ')}</div>
+                        </td>
+                    </tr>
+                `;
+            });
+            
+            if (html === '') {
+                html = `
+                    <tr>
+                        <td colspan="6" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                            لا توجد بيانات صحيحة للمعاينة
+                        </td>
+                    </tr>
+                `;
+            }
+            
+            tbody.innerHTML = html;
+            
+            if (invalidData.length > 0) {
+                showToast(`تم العثور على ${invalidData.length} صف يحتوي على أخطاء. سيتم تجاهل هذه الصفوف.`, 'warning');
+            }
+            
+            document.getElementById('import-preview').classList.remove('hidden');
+        }
+
+        function cancelImport() {
+            importedData = [];
+            document.getElementById('import-preview').classList.add('hidden');
+            document.getElementById('excel-file-input').value = '';
+            showToast('تم إلغاء الاستيراد', 'info');
+        }
+
+        async function confirmImport() {
+            const validData = importedData.filter(item => !item.errors);
+            
+            if (validData.length === 0) {
+                showToast('لا توجد بيانات صحيحة للاستيراد', 'error');
+                return;
+            }
+            
+            try {
+                showImportProgress();
+                updateImportProgress(0);
+                
+                let importedCount = 0;
+                const total = validData.length;
+                
+                for (const item of validData) {
+                    const checkData = {
+                        beneficiary: item.beneficiary.trim(),
+                        bank: item.bank.trim(),
+                        checkNumber: item.checkNumber.toString().trim(),
+                        amount: parseFloat(item.amount),
+                        dueDate: item.dueDate,
+                        status: item.status,
+                        notes: item.notes || '',
+                        createdAt: new Date().toISOString(),
+                        updatedAt: new Date().toISOString()
+                    };
+                    
+                    if (window.firebase && window.db) {
+                        await window.firebase.addDoc(window.firebase.collection(window.db, 'checks'), checkData);
+                    } else {
+                        // Fallback to local storage
+                        checkData.id = Date.now().toString() + '_' + importedCount;
+                        checks.push(checkData);
+                    }
+                    
+                    importedCount++;
+                    updateImportProgress(Math.round((importedCount / total) * 100));
+                    
+                    // Small delay to show progress
+                    await new Promise(resolve => setTimeout(resolve, 50));
+                }
+                
+                hideImportProgress();
+                document.getElementById('import-preview').classList.add('hidden');
+                document.getElementById('excel-file-input').value = '';
+                importedData = [];
+                
+                showToast(`تم استيراد ${importedCount} شيك بنجاح ✅`, 'success');
+                showScreen('dashboard');
+                
+            } catch (error) {
+                console.error('Error importing checks:', error);
+                showToast('خطأ في استيراد الشيكات', 'error');
+                hideImportProgress();
+            }
+        }
+
+        // Setup real-time listeners for Firebase
+        function setupRealtimeListeners() {
+            if (!window.firebase || !window.db) return;
+
+            // Listen for checks changes
+            window.firebase.onSnapshot(window.firebase.collection(window.db, 'checks'), (snapshot) => {
+                checks = [];
+                snapshot.forEach((doc) => {
+                    checks.push({ id: doc.id, ...doc.data() });
+                });
+                
+                // Update UI if we're on relevant screens
+                const currentScreen = document.querySelector('.screen:not(.hidden)');
+                if (currentScreen) {
+                    const screenId = currentScreen.id;
+                    switch(screenId) {
+                        case 'dashboard-screen':
+                            updateDashboard();
+                            break;
+                        case 'checks-list-screen':
+                            loadChecksList();
+                            break;
+                        case 'alerts-screen':
+                            loadAlerts();
+                            break;
+                        case 'reports-screen':
+                            loadReports();
+                            break;
+                    }
+                }
+            });
+
+            // Listen for beneficiaries changes
+            window.firebase.onSnapshot(window.firebase.collection(window.db, 'beneficiaries'), (snapshot) => {
+                beneficiaries = [];
+                snapshot.forEach((doc) => {
+                    beneficiaries.push({ id: doc.id, ...doc.data() });
+                });
+                
+                // Update beneficiaries screen if active
+                const currentScreen = document.querySelector('.screen:not(.hidden)');
+                if (currentScreen && currentScreen.id === 'beneficiaries-screen') {
+                    loadBeneficiaries();
+                }
+            });
+        }
+
+        // Firebase data operations
+        async function loadData() {
+            if (!window.firebase || !window.db) {
+                showToast('Firebase غير متاح. سيتم استخدام البيانات المحلية.', 'warning');
+                return;
+            }
+
+            try {
+                // Load checks
+                const checksSnapshot = await window.firebase.getDocs(window.firebase.collection(window.db, 'checks'));
+                checks = [];
+                checksSnapshot.forEach((doc) => {
+                    checks.push({ id: doc.id, ...doc.data() });
+                });
+
+                // Load beneficiaries
+                const beneficiariesSnapshot = await window.firebase.getDocs(window.firebase.collection(window.db, 'beneficiaries'));
+                beneficiaries = [];
+                beneficiariesSnapshot.forEach((doc) => {
+                    beneficiaries.push({ id: doc.id, ...doc.data() });
+                });
+
+            } catch (error) {
+                console.error('Error loading data:', error);
+                showToast('خطأ في تحميل البيانات من Firebase', 'error');
+            }
+        }
+
+        // Check management functions
+        async function handleAddCheck(e) {
+            e.preventDefault();
+            
+            const checkData = {
+                beneficiary: document.getElementById('beneficiary').value.trim(),
+                bank: document.getElementById('bank').value,
+                checkNumber: document.getElementById('check-number').value.trim(),
+                amount: parseFloat(document.getElementById('amount').value),
+                dueDate: document.getElementById('due-date').value,
+                status: document.getElementById('status').value,
+                notes: document.getElementById('notes').value.trim(),
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString()
+            };
+
+            try {
+                if (window.firebase && window.db) {
+                    await window.firebase.addDoc(window.firebase.collection(window.db, 'checks'), checkData);
+                } else {
+                    // Fallback to local storage
+                    checkData.id = Date.now().toString();
+                    checks.push(checkData);
+                }
+                
+                e.target.reset();
+                showToast('تم إضافة الشيك بنجاح ✅', 'success');
+                showScreen('dashboard');
+                
+            } catch (error) {
+                console.error('Error adding check:', error);
+                showToast('خطأ في إضافة الشيك', 'error');
+            }
+        }
+
+        async function handleEditCheck(e) {
+            e.preventDefault();
+            
+            const id = document.getElementById('edit-check-id').value;
+            const checkData = {
+                beneficiary: document.getElementById('edit-beneficiary').value.trim(),
+                bank: document.getElementById('edit-bank').value,
+                checkNumber: document.getElementById('edit-check-number').value.trim(),
+                amount: parseFloat(document.getElementById('edit-amount').value),
+                dueDate: document.getElementById('edit-due-date').value,
+                status: document.getElementById('edit-status').value,
+                notes: document.getElementById('edit-notes').value.trim(),
+                updatedAt: new Date().toISOString()
+            };
+
+            try {
+                if (window.firebase && window.db) {
+                    await window.firebase.updateDoc(window.firebase.doc(window.db, 'checks', id), checkData);
+                } else {
+                    // Fallback to local array
+                    const index = checks.findIndex(check => check.id === id);
+                    if (index !== -1) {
+                        checks[index] = { ...checks[index], ...checkData };
+                    }
+                }
+                
+                closeEditModal();
+                showToast('تم تحديث الشيك بنجاح ✅', 'success');
+                
+            } catch (error) {
+                console.error('Error updating check:', error);
+                showToast('خطأ في تحديث الشيك', 'error');
+            }
+        }
+
+        async function handleAddBeneficiary(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('beneficiary-name').value.trim();
+            const account = document.getElementById('beneficiary-account').value.trim();
+            
+            // Check if beneficiary already exists
+            if (beneficiaries.some(b => b.name.toLowerCase() === name.toLowerCase())) {
+                showToast('المستفيد موجود بالفعل', 'warning');
+                return;
+            }
+            
+            const beneficiaryData = {
+                name,
+                account,
+                createdAt: new Date().toISOString()
+            };
+
+            try {
+                if (window.firebase && window.db) {
+                    await window.firebase.addDoc(window.firebase.collection(window.db, 'beneficiaries'), beneficiaryData);
+                } else {
+                    // Fallback to local array
+                    beneficiaryData.id = Date.now().toString();
+                    beneficiaries.push(beneficiaryData);
+                }
+                
+                e.target.reset();
+                showToast('تم إضافة المستفيد بنجاح ✅', 'success');
+                
+            } catch (error) {
+                console.error('Error adding beneficiary:', error);
+                showToast('خطأ في إضافة المستفيد', 'error');
+            }
+        }
+
+        // Delete functions
+        async function deleteCheck(id) {
+            try {
+                if (window.firebase && window.db) {
+                    await window.firebase.deleteDoc(window.firebase.doc(window.db, 'checks', id));
+                } else {
+                    // Fallback to local array
+                    const index = checks.findIndex(check => check.id === id);
+                    if (index !== -1) {
+                        checks.splice(index, 1);
+                    }
+                }
+                
+                showToast('تم حذف الشيك بنجاح ✅', 'success');
+                
+            } catch (error) {
+                console.error('Error deleting check:', error);
+                showToast('خطأ في حذف الشيك', 'error');
+            }
+        }
+
+        async function deleteBeneficiary(id) {
+            try {
+                if (window.firebase && window.db) {
+                    await window.firebase.deleteDoc(window.firebase.doc(window.db, 'beneficiaries', id));
+                } else {
+                    // Fallback to local array
+                    const index = beneficiaries.findIndex(b => b.id === id);
+                    if (index !== -1) {
+                        beneficiaries.splice(index, 1);
+                    }
+                }
+                
+                showToast('تم حذف المستفيد بنجاح ✅', 'success');
+                
+            } catch (error) {
+                console.error('Error deleting beneficiary:', error);
+                showToast('خطأ في حذف المستفيد', 'error');
+            }
+        }
+
+        // Navigation functions
+        function showScreen(screenName) {
+            // Hide all screens
+            const screens = document.querySelectorAll('.screen');
+            screens.forEach(screen => {
+                screen.classList.add('hidden');
+            });
+            
+            // Show target screen
+            const targetScreen = document.getElementById(screenName + '-screen');
+            if (targetScreen) {
+                targetScreen.classList.remove('hidden');
+                targetScreen.classList.add('fade-in');
+                
+                // Hide mobile menu
+                document.getElementById('mobile-menu').classList.add('hidden');
+                
+                // Update navigation active state
+                updateNavigation(screenName);
+                
+                // Load screen-specific data
+                loadScreenData(screenName);
+            }
+        }
+
+        function updateNavigation(activeScreen) {
+            const navButtons = document.querySelectorAll('.nav-btn, .mobile-nav-btn');
+            navButtons.forEach(btn => {
+                btn.classList.remove('bg-blue-700', 'bg-blue-600');
+            });
+        }
+
+        function loadScreenData(screenName) {
+            switch(screenName) {
+                case 'dashboard':
+                    updateDashboard();
+                    loadRecentChecks();
+                    break;
+                case 'add-check':
+                    // Reset to manual entry mode when opening add check screen
+                    toggleEntryMode('manual');
+                    break;
+                case 'checks-list':
+                    loadChecksList();
+                    break;
+                case 'alerts':
+                    loadAlerts();
+                    break;
+                case 'reports':
+                    loadReports();
+                    break;
+                case 'beneficiaries':
+                    loadBeneficiaries();
+                    break;
+            }
+        }
+
+        // Dashboard functions
+        function updateDashboard() {
+            const today = new Date().toISOString().split('T')[0];
+            
+            // Filter checks by status and date
+            const todayChecks = checks.filter(check => check.dueDate === today && check.status === 'pending');
+            const upcomingChecks = checks.filter(check => check.dueDate > today && check.status === 'pending');
+            const overdueChecks = checks.filter(check => check.dueDate < today && check.status === 'pending');
+            const paidChecks = checks.filter(check => check.status === 'paid');
+            
+            // Update counts
+            document.getElementById('today-count').textContent = todayChecks.length;
+            document.getElementById('upcoming-count').textContent = upcomingChecks.length;
+            document.getElementById('overdue-count').textContent = overdueChecks.length;
+            document.getElementById('paid-count').textContent = paidChecks.length;
+            
+            // Update amounts
+            document.getElementById('today-amount').textContent = formatCurrency(todayChecks.reduce((sum, check) => sum + check.amount, 0));
+            document.getElementById('upcoming-amount').textContent = formatCurrency(upcomingChecks.reduce((sum, check) => sum + check.amount, 0));
+            document.getElementById('overdue-amount').textContent = formatCurrency(overdueChecks.reduce((sum, check) => sum + check.amount, 0));
+            document.getElementById('paid-amount').textContent = formatCurrency(paidChecks.reduce((sum, check) => sum + check.amount, 0));
+            
+            // Update alerts badge
+            const alertsCount = todayChecks.length + overdueChecks.length;
+            const alertsBadge = document.getElementById('alerts-badge');
+            if (alertsCount > 0) {
+                alertsBadge.textContent = alertsCount;
+                alertsBadge.classList.remove('hidden');
+            } else {
+                alertsBadge.classList.add('hidden');
+            }
+        }
+
+        function loadRecentChecks() {
+            const recentChecks = checks
+                .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+                .slice(0, 5);
+            
+            const container = document.getElementById('recent-checks');
+            
+            if (recentChecks.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-gray-500 dark:text-gray-400 py-8">
+                        <div class="text-4xl mb-2">📝</div>
+                        <p>لا توجد شيكات مضافة بعد</p>
+                        <button onclick="showScreen('add-check')" class="mt-3 text-primary hover:underline">
+                            أضف شيك جديد
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = '';
+            recentChecks.forEach(check => {
+                const statusBadge = getStatusBadge(check.status);
+                html += `
+                    <div class="flex justify-between items-center p-3 bg-gray-50 dark:bg-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors">
+                        <div>
+                            <p class="font-medium text-gray-800 dark:text-white">${check.beneficiary}</p>
+                            <p class="text-sm text-gray-600 dark:text-gray-300">${check.bank}</p>
+                        </div>
+                        <div class="text-left">
+                            <p class="font-bold text-gray-800 dark:text-white">${formatCurrency(check.amount)}</p>
+                            <div class="flex items-center space-x-2 space-x-reverse">
+                                ${statusBadge}
+                                <span class="text-xs text-gray-500">${formatDate(check.dueDate)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+
+        // Checks list functions
+        function loadChecksList() {
+            // Populate bank filter
+            const bankFilter = document.getElementById('filter-bank');
+            const banks = [...new Set(checks.map(check => check.bank))];
+            bankFilter.innerHTML = '<option value="">جميع البنوك</option>';
+            banks.forEach(bank => {
+                const option = document.createElement('option');
+                option.value = bank;
+                option.textContent = bank;
+                bankFilter.appendChild(option);
+            });
+            
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const searchTerm = document.getElementById('search-input').value.toLowerCase();
+            const bankFilter = document.getElementById('filter-bank').value;
+            const statusFilter = document.getElementById('filter-status').value;
+            
+            filteredChecks = checks.filter(check => {
+                const matchesSearch = !searchTerm || 
+                    check.beneficiary.toLowerCase().includes(searchTerm) ||
+                    check.checkNumber.toLowerCase().includes(searchTerm) ||
+                    check.bank.toLowerCase().includes(searchTerm);
+                    
+                const matchesBank = !bankFilter || check.bank === bankFilter;
+                const matchesStatus = !statusFilter || check.status === statusFilter;
+                
+                return matchesSearch && matchesBank && matchesStatus;
+            });
+            
+            // Apply sorting
+            sortChecks(sortField, false);
+            
+            currentPage = 1;
+            renderChecksTable();
+        }
+
+        function sortChecks(field, toggleDirection = true) {
+            if (toggleDirection && sortField === field) {
+                sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortField = field;
+                sortDirection = 'asc';
+            }
+            
+            filteredChecks.sort((a, b) => {
+                let aVal = a[field];
+                let bVal = b[field];
+                
+                if (field === 'amount') {
+                    aVal = parseFloat(aVal);
+                    bVal = parseFloat(bVal);
+                } else if (field === 'dueDate') {
+                    aVal = new Date(aVal);
+                    bVal = new Date(bVal);
+                } else {
+                    aVal = aVal.toString().toLowerCase();
+                    bVal = bVal.toString().toLowerCase();
+                }
+                
+                if (sortDirection === 'asc') {
+                    return aVal > bVal ? 1 : -1;
+                } else {
+                    return aVal < bVal ? 1 : -1;
+                }
+            });
+            
+            renderChecksTable();
+        }
+
+        function renderChecksTable() {
+            const tbody = document.getElementById('checks-table-body');
+            const startIndex = (currentPage - 1) * recordsPerPage;
+            const endIndex = startIndex + recordsPerPage;
+            const paginatedChecks = filteredChecks.slice(startIndex, endIndex);
+            
+            if (paginatedChecks.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                            <div class="text-4xl mb-2">🔍</div>
+                            <p>لا توجد نتائج للبحث الحالي</p>
+                        </td>
+                    </tr>
+                `;
+            } else {
+                let html = '';
+                paginatedChecks.forEach(check => {
+                    const statusBadge = getStatusBadge(check.status);
+                    html += `
+                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                            <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${check.beneficiary}</td>
+                            <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${check.bank}</td>
+                            <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${check.checkNumber}</td>
+                            <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">${formatCurrency(check.amount)}</td>
+                            <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${formatDate(check.dueDate)}</td>
+                            <td class="px-3 sm:px-6 py-4 whitespace-nowrap">${statusBadge}</td>
+                            <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-sm font-medium no-print">
+                                <div class="flex space-x-2 space-x-reverse">
+                                    <button onclick="editCheck('${check.id}')" 
+                                            class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors" 
+                                            title="تعديل">✏️</button>
+                                    <button onclick="showDeleteConfirmation('${check.id}')" 
+                                            class="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 transition-colors" 
+                                            title="حذف">🗑️</button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                });
+                tbody.innerHTML = html;
+            }
+            
+            updatePagination();
+        }
+
+        function updatePagination() {
+            const totalRecords = filteredChecks.length;
+            const startRecord = (currentPage - 1) * recordsPerPage + 1;
+            const endRecord = Math.min(currentPage * recordsPerPage, totalRecords);
+            const totalPages = Math.ceil(totalRecords / recordsPerPage);
+            
+            document.getElementById('showing-start').textContent = totalRecords > 0 ? startRecord : 0;
+            document.getElementById('showing-end').textContent = endRecord;
+            document.getElementById('total-records').textContent = totalRecords;
+            
+            document.getElementById('prev-page').disabled = currentPage <= 1;
+            document.getElementById('next-page').disabled = currentPage >= totalPages;
+        }
+
+        function changePage(direction) {
+            const totalPages = Math.ceil(filteredChecks.length / recordsPerPage);
+            const newPage = currentPage + direction;
+            
+            if (newPage >= 1 && newPage <= totalPages) {
+                currentPage = newPage;
+                renderChecksTable();
+            }
+        }
+
+        // Edit and delete modal functions
+        function editCheck(id) {
+            const check = checks.find(c => c.id === id);
+            if (check) {
+                document.getElementById('edit-check-id').value = check.id;
+                document.getElementById('edit-beneficiary').value = check.beneficiary;
+                document.getElementById('edit-bank').value = check.bank;
+                document.getElementById('edit-check-number').value = check.checkNumber;
+                document.getElementById('edit-amount').value = check.amount;
+                document.getElementById('edit-due-date').value = check.dueDate;
+                document.getElementById('edit-status').value = check.status;
+                document.getElementById('edit-notes').value = check.notes || '';
+                
+                document.getElementById('edit-modal').classList.remove('hidden');
+                document.getElementById('edit-modal').classList.add('flex');
+            }
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.add('hidden');
+            document.getElementById('edit-modal').classList.remove('flex');
+        }
+
+        function showDeleteConfirmation(id) {
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4';
+            modal.innerHTML = `
+                <div class="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-2xl max-w-sm w-full">
+                    <div class="text-center">
+                        <div class="text-4xl mb-4">⚠️</div>
+                        <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-2">تأكيد الحذف</h3>
+                        <p class="text-gray-600 dark:text-gray-300 mb-6">هل أنت متأكد من حذف هذا الشيك؟ لا يمكن التراجع عن هذا الإجراء.</p>
+                    </div>
+                    <div class="flex space-x-3 space-x-reverse">
+                        <button onclick="this.closest('.fixed').remove()" 
+                                class="flex-1 px-4 py-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
+                            إلغاء
+                        </button>
+                        <button onclick="confirmDelete('${id}'); this.closest('.fixed').remove()" 
+                                class="flex-1 px-4 py-2 bg-red-500 text-white hover:bg-red-600 rounded-lg transition-colors">
+                            حذف
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        function confirmDelete(id) {
+            deleteCheck(id);
+        }
+
+        // Alerts functions
+        function loadAlerts() {
+            const today = new Date();
+            const todayStr = today.toISOString().split('T')[0];
+            const nextWeek = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+            
+            const overdueChecks = checks.filter(check => check.dueDate < todayStr && check.status === 'pending');
+            const todayChecks = checks.filter(check => check.dueDate === todayStr && check.status === 'pending');
+            const upcomingChecks = checks.filter(check => check.dueDate > todayStr && check.dueDate <= nextWeek && check.status === 'pending');
+            
+            const container = document.getElementById('alerts-container');
+            container.innerHTML = '';
+            
+            // Create alert sections
+            if (overdueChecks.length > 0) {
+                const overdueSection = createAlertSection(
+                    'شيكات متأخرة - تحتاج لمتابعة عاجلة ❌', 
+                    overdueChecks, 
+                    'bg-red-50 dark:bg-red-900 border-r-4 border-red-500'
+                );
+                container.appendChild(overdueSection);
+            }
+            
+            if (todayChecks.length > 0) {
+                const todaySection = createAlertSection(
+                    'مستحقة اليوم - اتخذ الإجراء المناسب ⏰', 
+                    todayChecks, 
+                    'bg-yellow-50 dark:bg-yellow-900 border-r-4 border-yellow-500'
+                );
+                container.appendChild(todaySection);
+            }
+            
+            if (upcomingChecks.length > 0) {
+                const upcomingSection = createAlertSection(
+                    'مستحقة خلال أسبوع - استعد مسبقاً ⏳', 
+                    upcomingChecks, 
+                    'bg-blue-50 dark:bg-blue-900 border-r-4 border-blue-500'
+                );
+                container.appendChild(upcomingSection);
+            }
+            
+            if (overdueChecks.length === 0 && todayChecks.length === 0 && upcomingChecks.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-gray-500 dark:text-gray-400 py-12 bg-white dark:bg-gray-800 rounded-xl shadow-lg">
+                        <div class="text-6xl mb-4">✅</div>
+                        <h3 class="text-xl font-semibold mb-2">لا توجد تنبيهات في الوقت الحالي</h3>
+                        <p>جميع الشيكات تحت السيطرة!</p>
+                    </div>
+                `;
+            }
+        }
+
+        function createAlertSection(title, checksList, bgClass) {
+            const section = document.createElement('div');
+            section.className = `${bgClass} p-6 rounded-xl shadow-lg`;
+            
+            const totalAmount = checksList.reduce((sum, check) => sum + check.amount, 0);
+            
+            let checksHtml = '';
+            checksList.forEach(check => {
+                const daysOverdue = Math.floor((new Date() - new Date(check.dueDate)) / (1000 * 60 * 60 * 24));
+                const overdueText = daysOverdue > 0 ? `(متأخر ${daysOverdue} يوم)` : '';
+                
+                checksHtml += `
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center py-3 border-b border-gray-200 dark:border-gray-600 last:border-b-0 space-y-2 sm:space-y-0">
+                        <div class="flex-1">
+                            <p class="font-medium text-gray-800 dark:text-white">${check.beneficiary}</p>
+                            <p class="text-sm text-gray-600 dark:text-gray-300">${check.bank} - رقم الشيك: ${check.checkNumber}</p>
+                            ${overdueText ? `<p class="text-xs text-red-600 dark:text-red-400 font-medium">${overdueText}</p>` : ''}
+                        </div>
+                        <div class="text-left">
+                            <p class="font-bold text-lg text-gray-800 dark:text-white">${formatCurrency(check.amount)}</p>
+                            <p class="text-sm text-gray-600 dark:text-gray-300">${formatDate(check.dueDate)}</p>
+                        </div>
+                        <div class="flex space-x-2 space-x-reverse">
+                            <button onclick="editCheck('${check.id}')" 
+                                    class="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 transition-colors">
+                                ✏️ تعديل
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            section.innerHTML = `
+                <h3 class="font-bold text-lg mb-4 text-gray-800 dark:text-white">${title}</h3>
+                <div class="mb-4 p-3 bg-white dark:bg-gray-700 rounded-lg">
+                    <p class="text-sm text-gray-600 dark:text-gray-300">إجمالي المبلغ: <span class="font-bold text-lg">${formatCurrency(totalAmount)}</span></p>
+                    <p class="text-sm text-gray-600 dark:text-gray-300">عدد الشيكات: <span class="font-bold">${checksList.length}</span></p>
+                </div>
+                <div class="space-y-2">${checksHtml}</div>
+            `;
+            
+            return section;
+        }
+
+        // Reports functions
+        function loadReports() {
+            updateFinancialStats();
+            setTimeout(() => {
+                updateStatusChart();
+                updateBankChart();
+            }, 100);
+        }
+
+        function updateReports() {
+            const period = document.getElementById('report-period').value;
+            let filteredData = checks;
+            
+            if (period !== 'all') {
+                const now = new Date();
+                const filterDate = new Date();
+                
+                switch (period) {
+                    case 'month':
+                        filterDate.setMonth(now.getMonth() - 1);
+                        break;
+                    case 'quarter':
+                        filterDate.setMonth(now.getMonth() - 3);
+                        break;
+                    case 'year':
+                        filterDate.setFullYear(now.getFullYear() - 1);
+                        break;
+                }
+                
+                filteredData = checks.filter(check => new Date(check.createdAt) >= filterDate);
+            }
+            
+            updateFinancialStats(filteredData);
+            updateStatusChart(filteredData);
+            updateBankChart(filteredData);
+        }
+
+        function updateFinancialStats(data = checks) {
+            const totalAmount = data.reduce((sum, check) => sum + check.amount, 0);
+            const paidAmount = data.filter(check => check.status === 'paid').reduce((sum, check) => sum + check.amount, 0);
+            const pendingAmount = data.filter(check => check.status === 'pending').reduce((sum, check) => sum + check.amount, 0);
+            const overdueAmount = data.filter(check => check.status === 'pending' && check.dueDate < new Date().toISOString().split('T')[0]).reduce((sum, check) => sum + check.amount, 0);
+            
+            document.getElementById('total-amount').textContent = formatCurrency(totalAmount);
+            document.getElementById('paid-amount-report').textContent = formatCurrency(paidAmount);
+            document.getElementById('pending-amount-report').textContent = formatCurrency(pendingAmount);
+            document.getElementById('overdue-amount-report').textContent = formatCurrency(overdueAmount);
+        }
+
+        function updateStatusChart(data = checks) {
+            const ctx = document.getElementById('status-chart');
+            if (!ctx) return;
+            
+            const statusCounts = {
+                pending: data.filter(check => check.status === 'pending').length,
+                paid: data.filter(check => check.status === 'paid').length,
+                cancelled: data.filter(check => check.status === 'cancelled').length,
+                bounced: data.filter(check => check.status === 'bounced').length
+            };
+            
+            if (statusChart) {
+                statusChart.destroy();
+            }
+            
+            statusChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['معلق', 'مدفوع', 'ملغي', 'مرتد'],
+                    datasets: [{
+                        data: [statusCounts.pending, statusCounts.paid, statusCounts.cancelled, statusCounts.bounced],
+                        backgroundColor: ['#f59e0b', '#10b981', '#ef4444', '#8b5cf6'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 20,
+                                usePointStyle: true
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateBankChart(data = checks) {
+            const ctx = document.getElementById('bank-chart');
+            if (!ctx) return;
+            
+            const bankCounts = {};
+            data.forEach(check => {
+                bankCounts[check.bank] = (bankCounts[check.bank] || 0) + 1;
+            });
+            
+            if (bankChart) {
+                bankChart.destroy();
+            }
+            
+            bankChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(bankCounts),
+                    datasets: [{
+                        label: 'عدد الشيكات',
+                        data: Object.values(bankCounts),
+                        backgroundColor: '#1e40af',
+                        borderColor: '#1e3a8a',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        }
+
+        // Beneficiaries functions
+        function loadBeneficiaries() {
+            const tbody = document.getElementById('beneficiaries-table-body');
+            
+            if (beneficiaries.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                            <div class="text-4xl mb-2">👥</div>
+                            <p>لا توجد مستفيدون مضافون بعد</p>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            let html = '';
+            beneficiaries.forEach(beneficiary => {
+                const checksForBeneficiary = checks.filter(check => check.beneficiary === beneficiary.name);
+                const totalAmount = checksForBeneficiary.reduce((sum, check) => sum + check.amount, 0);
+                
+                html += `
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                        <td class="px-4 sm:px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">${beneficiary.name}</td>
+                        <td class="px-4 sm:px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${beneficiary.account || 'غير محدد'}</td>
+                        <td class="px-4 sm:px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${checksForBeneficiary.length}</td>
+                        <td class="px-4 sm:px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">${formatCurrency(totalAmount)}</td>
+                        <td class="px-4 sm:px-6 py-4 whitespace-nowrap text-sm font-medium no-print">
+                            <button onclick="deleteBeneficiary('${beneficiary.id}')" 
+                                    class="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 transition-colors" 
+                                    title="حذف">🗑️</button>
+                        </td>
+                    </tr>
+                `;
+            });
+            
+            tbody.innerHTML = html;
+        }
+
+        // Utility functions
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('ar-AE', {
+                style: 'currency',
+                currency: 'AED',
+                minimumFractionDigits: 2
+            }).format(amount);
+        }
+
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleDateString('ar-AE', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+        }
+
+        function getStatusBadge(status) {
+            const badges = {
+                pending: '<span class="px-2 py-1 text-xs font-semibold rounded-full border status-pending">معلق</span>',
+                paid: '<span class="px-2 py-1 text-xs font-semibold rounded-full border status-paid">مدفوع</span>',
+                cancelled: '<span class="px-2 py-1 text-xs font-semibold rounded-full border status-cancelled">ملغي</span>',
+                bounced: '<span class="px-2 py-1 text-xs font-semibold rounded-full border status-bounced">مرتد</span>'
+            };
+            return badges[status] || badges.pending;
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const bgColor = {
+                success: 'bg-green-500',
+                error: 'bg-red-500',
+                warning: 'bg-yellow-500',
+                info: 'bg-blue-500'
+            }[type] || 'bg-blue-500';
+            
+            toast.className = `${bgColor} text-white px-6 py-4 rounded-lg shadow-lg transform transition-all duration-300 translate-x-full opacity-0`;
+            toast.innerHTML = `
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-medium">${message}</span>
+                    <button onclick="this.parentElement.parentElement.remove()" class="mr-2 text-white hover:text-gray-200">
+                        <span class="sr-only">إغلاق</span>
+                        ✕
+                    </button>
+                </div>
+            `;
+            
+            container.appendChild(toast);
+            
+            // Trigger animation
+            setTimeout(() => {
+                toast.classList.remove('translate-x-full', 'opacity-0');
+            }, 100);
+            
+            // Auto remove after 5 seconds
+            setTimeout(() => {
+                if (toast.parentElement) {
+                    toast.classList.add('translate-x-full', 'opacity-0');
+                    setTimeout(() => {
+                        if (toast.parentElement) {
+                            toast.remove();
+                        }
+                    }, 300);
+                }
+            }, 5000);
+        }
+
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+
+        function hideLoadingScreen() {
+            const loadingScreen = document.getElementById('loading-screen');
+            loadingScreen.classList.add('opacity-0');
+            setTimeout(() => {
+                loadingScreen.style.display = 'none';
+            }, 300);
+        }
+
+        // Export and print functions
+        function exportData() {
+            const dataToExport = {
+                checks: checks,
+                beneficiaries: beneficiaries,
+                exportDate: new Date().toISOString(),
+                totalChecks: checks.length,
+                totalAmount: checks.reduce((sum, check) => sum + check.amount, 0)
+            };
+            
+            const dataStr = JSON.stringify(dataToExport, null, 2);
+            const dataBlob = new Blob([dataStr], {type: 'application/json'});
+            const url = URL.createObjectURL(dataBlob);
+            
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `checks_export_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            
+            showToast('تم تصدير البيانات بنجاح', 'success');
+        }
+
+        function printReport() {
+            window.print();
+        }
+
+        // Initialize when script loads
+        if (window.firebase && window.db) {
+            initializeApp();
+        }
+    </script>
+</body>
+</html>
